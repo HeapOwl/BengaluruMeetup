@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bengaluru Real Road-Network Flood Midpoint</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    #app-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: #e5e7eb;
+      cursor: crosshair;
+    }
+
+    /* Full-Screen Canvas for Real Road-Network Wavefront */
+    #flood-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Top Center Hook Banner */
+    #hook-banner {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #064e3b;
+      padding: 11px 24px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+      transition: all 0.3s ease;
+    }
+
+    #hint-pill {
+      position: absolute;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      padding: 5px 15px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #4b5563;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    }
+
+    .leaflet-top.leaflet-right { top: 22px; right: 22px; }
+    .leaflet-bar a {
+      background-color: rgba(255, 255, 255, 0.96) !important;
+      color: #059669 !important;
+      border-color: rgba(0, 0, 0, 0.12) !important;
+      width: 36px !important;
+      height: 36px !important;
+      line-height: 36px !important;
+      font-size: 18px !important;
+    }
+
+    /* Live Dijkstra Road Telemetry HUD */
+    #algo-hud {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      width: 350px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 12px;
+      color: #6b7280;
+      display: none;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+    }
+    #algo-hud .title { color: #059669; font-weight: 800; margin-bottom: 6px; font-size: 12.5px; }
+    #algo-hud .stats { display: flex; justify-content: space-between; color: #111827; font-weight: 600; }
+
+    /* Draggable Friend Pins */
+    .friend-pin {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: grab;
+      transition: transform 0.15s ease;
+    }
+    .friend-pin:active { cursor: grabbing; transform: scale(1.12); }
+    .friend-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+    }
+    .friend-tag {
+      margin-top: 5px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      padding: 3px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      color: #111827;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Collision Hub Pin */
+    .meetup-pin {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    .meetup-badge {
+      background: #10b981;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 7px 15px;
+      border-radius: 12px;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45);
+      margin-bottom: 6px;
+    }
+    .meetup-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 3px solid #fff;
+      position: relative;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+    .meetup-dot::after {
+      content: "";
+      position: absolute;
+      inset: -14px;
+      border-radius: 50%;
+      border: 2.5px solid #10b981;
+      animation: pulseRing 1.4s infinite ease-out;
+    }
+
+    /* Bottom Action Controls */
+    #controls {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      gap: 12px;
+    }
+    .btn-primary {
+      background: #10b981;
+      color: #ffffff;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.35);
+      white-space: nowrap;
+      transition: transform 0.15s;
+    }
+    .btn-primary:hover { transform: scale(1.04); }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.95);
+      color: #111827;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      padding: 12px 20px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Right-Side Editor Panel */
+    #editor-drawer {
+      position: absolute;
+      top: 22px;
+      right: 22px;
+      bottom: 22px;
+      width: 370px;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 20px;
+      padding: 22px;
+      display: none;
+      flex-direction: column;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.18);
+    }
+    #editor-drawer.open { display: flex; }
+
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .drawer-header h3 { font-size: 16px; color: #059669; }
+    .close-btn {
+      background: #f3f4f6;
+      color: #374151;
+      border: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .add-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #f9fafb;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid #e5e7eb;
+      margin-bottom: 14px;
+    }
+    .add-row { display: flex; gap: 8px; }
+    input[type="text"] {
+      flex: 1;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      color: #111827;
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: #10b981; }
+    input[type="color"] {
+      width: 36px;
+      height: 36px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    #friends-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+    .friend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f9fafb;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+    }
+    .friend-row input.name-in { width: 95px; font-weight: 700; }
+    .friend-row input.area-in { flex: 1; color: #6b7280; font-size: 12px; }
+    .del-btn {
+      background: #fee2e2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .drawer-footer {
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: #6b7280;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.6); opacity: 1; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    .leaflet-control-attribution { display: none !important; }
+  </style>
+</head>
+<body>
+
+<div id="app-container">
+  <div id="hook-banner">Real Road-Network Dijkstra Flood: Bengaluru</div>
+  <div id="hint-pill">Scroll to zoom • Tap map to drop pin • Drag pins to move</div>
+  <canvas id="flood-canvas"></canvas>
+  <div id="map"></div>
+
+  <div id="algo-hud">
+    <div class="title" id="hud-algo">ALGO: Multi-Source Road Dijkstra</div>
+    <div class="stats">
+      <span id="hud-nodes">Road Intersections: 0</span>
+      <span id="hud-radius">Max Cost: 0.0 km</span>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button class="btn-secondary" id="edit-btn" onclick="toggleEditor(true)">👥 Edit Pins (4)</button>
+    <button class="btn-primary" id="start-btn" onclick="runRealRoadFlood()">▶ Flood Real Roads</button>
+  </div>
+
+  <div id="editor-drawer">
+    <div class="drawer-header">
+      <h3>Manage Friends & Pins</h3>
+      <button class="close-btn" onclick="toggleEditor(false)">✕</button>
+    </div>
+
+    <div class="add-box">
+      <div style="font-size: 12px; color: #4b5563; font-weight: 600;">Add Friend by Bengaluru Area</div>
+      <div class="add-row">
+        <input type="text" id="new-name" placeholder="Friend Name (e.g. Kabir)" />
+        <input type="color" id="new-color" value="#8b5cf6" />
+      </div>
+      <div class="add-row">
+        <input type="text" id="new-area" placeholder="Area (e.g. HSR Layout, Jayanagar)" />
+        <button class="btn-primary" style="padding: 9px 15px; border-radius: 8px;" onclick="addFriendByArea()">+ Add</button>
+      </div>
+    </div>
+
+    <div id="friends-list"></div>
+
+    <div class="drawer-footer">
+      <span>Tip: Click anywhere on the map to drop a pin.</span>
+      <button class="btn-primary" style="padding: 8px 16px;" onclick="toggleEditor(false)">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const PALETTE = ["#ef4444", "#2563eb", "#16a34a", "#d97706", "#8b5cf6", "#db2777", "#0d9488"];
+
+  let FRIENDS = [
+    { id: 1, name: "Aarav", area: "Koramangala", lat: 12.9352, lon: 77.6245, color: "#ef4444" },
+    { id: 2, name: "Diya",  area: "Indiranagar", lat: 12.9784, lon: 77.6408, color: "#2563eb" },
+    { id: 3, name: "Rohan", area: "Whitefield",  lat: 12.9698, lon: 77.7500, color: "#16a34a" },
+    { id: 4, name: "Meera", area: "Hebbal",      lat: 13.0354, lon: 77.5988, color: "#d97706" }
+  ];
+
+  const map = L.map("map", {
+    zoomControl: false,
+    preferCanvas: true,
+    zoomSnap: 0.25,
+    zoomDelta: 0.5,
+    wheelPxPerZoomLevel: 70
+  }).setView([12.975, 77.655], 12);
+
+  L.control.zoom({ position: "topright" }).addTo(map);
+
+  // Light Mode Map with Clean English Labels (ESRI World Topo Map - Zero API Key, Works on file://)
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 18
+  }).addTo(map);
+
+  const canvas = document.getElementById("flood-canvas");
+  const ctx = canvas.getContext("2d");
+
+  function syncCanvasSize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    map.invalidateSize();
+  }
+  window.addEventListener("resize", syncCanvasSize);
+  syncCanvasSize();
+
+  let friendMarkers = [];
+  let simulationLayers = [];
+  let animId = null;
+  let isSimulating = false;
+  let cachedRoadGraph = null;
+  let cachedBoundsKey = "";
+
+  function renderFriendMarkers() {
+    friendMarkers.forEach(m => map.removeLayer(m));
+    friendMarkers = [];
+
+    FRIENDS.forEach(f => {
+      const icon = L.divIcon({
+        className: "",
+        html: `<div class="friend-pin">
+                 <div class="friend-avatar" style="background:${f.color}">${(f.name[0] || "?").toUpperCase()}</div>
+                 <div class="friend-tag" id="tag-${f.id}">${f.name} • ${f.area}</div>
+               </div>`,
+        iconSize: [104, 72],
+        iconAnchor: [52, 23]
+      });
+
+      const marker = L.marker([f.lat, f.lon], { icon, draggable: true }).addTo(map);
+
+      marker.on("dragend", async (e) => {
+        const pos = e.target.getLatLng();
+        f.lat = pos.lat;
+        f.lon = pos.lng;
+        clearSimulationEffects();
+        f.area = await reverseLookupArea(f.lat, f.lon);
+        renderFriendMarkers();
+        renderEditorList();
+      });
+
+      friendMarkers.push(marker);
+    });
+
+    document.getElementById("edit-btn").innerText = `👥 Edit Pins (${FRIENDS.length})`;
+  }
+
+  map.on("click", async (e) => {
+    if (isSimulating) return;
+    clearSimulationEffects();
+    const nextIdx = FRIENDS.length + 1;
+    const color = PALETTE[(nextIdx - 1) % PALETTE.length];
+    const newFriend = {
+      id: Date.now(),
+      name: `Friend ${nextIdx}`,
+      area: "Locating...",
+      lat: e.latlng.lat,
+      lon: e.latlng.lng,
+      color
+    };
+    FRIENDS.push(newFriend);
+    renderFriendMarkers();
+    renderEditorList();
+
+    newFriend.area = await reverseLookupArea(newFriend.lat, newFriend.lon);
+    renderFriendMarkers();
+    renderEditorList();
+  });
+
+  async function reverseLookupArea(lat, lon) {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=15&accept-language=en`);
+      const data = await res.json();
+      const a = data.address || {};
+      return a.suburb || a.neighbourhood || a.road || "Bengaluru";
+    } catch {
+      return "Bengaluru";
+    }
+  }
+
+  async function addFriendByArea() {
+    const nameInput = document.getElementById("new-name");
+    const areaInput = document.getElementById("new-area");
+    const colorInput = document.getElementById("new-color");
+
+    const name = nameInput.value.trim() || `Friend ${FRIENDS.length + 1}`;
+    const areaQuery = areaInput.value.trim();
+    if (!areaQuery) return alert("Enter a Bengaluru neighborhood (e.g., HSR Layout, Jayanagar)");
+
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(areaQuery + ", Bengaluru, India")}&limit=1&accept-language=en`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!data.length) return alert("Location not found in Bengaluru.");
+
+      FRIENDS.push({
+        id: Date.now(),
+        name,
+        area: areaQuery,
+        lat: parseFloat(data[0].lat),
+        lon: parseFloat(data[0].lon),
+        color: colorInput.value
+      });
+
+      nameInput.value = "";
+      areaInput.value = "";
+      colorInput.value = PALETTE[FRIENDS.length % PALETTE.length];
+
+      clearSimulationEffects();
+      renderFriendMarkers();
+      renderEditorList();
+      fitMapToFriends();
+    } catch {
+      alert("Network error looking up location.");
+    }
+  }
+
+  function renderEditorList() {
+    const container = document.getElementById("friends-list");
+    container.innerHTML = "";
+    FRIENDS.forEach(f => {
+      const row = document.createElement("div");
+      row.className = "friend-row";
+      row.innerHTML = `
+        <input type="color" value="${f.color}" onchange="updateFriend(${f.id}, 'color', this.value)" />
+        <input type="text" class="name-in" value="${f.name}" oninput="updateFriend(${f.id}, 'name', this.value)" />
+        <input type="text" class="area-in" value="${f.area}" oninput="updateFriend(${f.id}, 'area', this.value)" />
+        <button class="del-btn" onclick="deleteFriend(${f.id})">✕</button>
+      `;
+      container.appendChild(row);
+    });
+  }
+
+  function updateFriend(id, key, val) {
+    const f = FRIENDS.find(item => item.id === id);
+    if (!f) return;
+    f[key] = val;
+    renderFriendMarkers();
+  }
+
+  function deleteFriend(id) {
+    if (FRIENDS.length <= 2) return alert("Keep at least 2 friends!");
+    FRIENDS = FRIENDS.filter(f => f.id !== id);
+    clearSimulationEffects();
+    renderFriendMarkers();
+    renderEditorList();
+  }
+
+  function toggleEditor(show) {
+    const drawer = document.getElementById("editor-drawer");
+    if (show) {
+      renderEditorList();
+      drawer.classList.add("open");
+    } else {
+      drawer.classList.remove("open");
+      fitMapToFriends();
+    }
+  }
+
+  function fitMapToFriends() {
+    if (!FRIENDS.length) return;
+    const bounds = L.latLngBounds(FRIENDS.map(f => [f.lat, f.lon]));
+    map.fitBounds(bounds, { padding: [110, 120], maxZoom: 15 });
+  }
+
+  function clearSimulationEffects() {
+    if (animId) cancelAnimationFrame(animId);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    simulationLayers.forEach(l => map.removeLayer(l));
+    simulationLayers = [];
+    document.getElementById("algo-hud").style.display = "none";
+  }
+
+  // Haversine distance in km
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  // Fetch REAL Bengaluru road geometry from OpenStreetMap Overpass API and build an adjacency graph
+  async function fetchRealBengaluruRoadGraph(bounds) {
+    const s = bounds.getSouth() - 0.015;
+    const w = bounds.getWest() - 0.015;
+    const n = bounds.getNorth() + 0.015;
+    const e = bounds.getEast() + 0.015;
+    const key = `${s.toFixed(3)},${w.toFixed(3)},${n.toFixed(3)},${e.toFixed(3)}`;
+
+    if (cachedRoadGraph && cachedBoundsKey === key) return cachedRoadGraph;
+
+    // Fetch arterial & collector roads so graph builds in ~1.2s and traces real Bengaluru highways/streets
+    const query = `[out:json][timeout:6];(way["highway"~"motorway|trunk|primary|secondary|tertiary"](${s},${w},${n},${e}););out body;>;out skel qt;`;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
+
+    try {
+      const res = await fetch("https://overpass-api.de/api/interpreter", {
+        method: "POST",
+        body: "data=" + encodeURIComponent(query),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      const data = await res.json();
+
+      const nodes = new Map();
+      const ways = [];
+
+      for (const el of data.elements) {
+        if (el.type === "node") {
+          nodes.set(el.id, { id: el.id, lat: el.lat, lon: el.lon, adj: [] });
+        } else if (el.type === "way" && el.nodes && el.nodes.length > 1) {
+          ways.push(el.nodes);
+        }
+      }
+
+      // Connect consecutive road nodes into undirected weighted road edges
+      const edges = [];
+      for (const wayNodes of ways) {
+        for (let i = 0; i < wayNodes.length - 1; i++) {
+          const u = nodes.get(wayNodes[i]);
+          const v = nodes.get(wayNodes[i + 1]);
+          if (u && v) {
+            const dist = haversineKm(u.lat, u.lon, v.lat, v.lon);
+            u.adj.push({ to: v.id, dist });
+            v.adj.push({ to: u.id, dist });
+            edges.push({ u, v, dist });
+          }
+        }
+      }
+
+      // Keep only connected nodes
+      for (const [id, node] of nodes.entries()) {
+        if (node.adj.length === 0) nodes.delete(id);
+      }
+
+      if (nodes.size > 50) {
+        cachedRoadGraph = { nodes, edges };
+        cachedBoundsKey = key;
+        return cachedRoadGraph;
+      }
+    } catch (err) {
+      console.warn("Overpass road graph fallback:", err);
+    }
+
+    // Fallback synthetic street mesh if Overpass API times out
+    return buildFallbackStreetMesh(s, w, n, e);
+  }
+
+  function buildFallbackStreetMesh(s, w, n, e) {
+    const nodes = new Map();
+    const edges = [];
+    const rows = 26, cols = 26;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const id = r * cols + c;
+        const lat = s + (r / (rows - 1)) * (n - s) + (Math.random() - 0.5) * 0.002;
+        const lon = w + (c / (cols - 1)) * (e - w) + (Math.random() - 0.5) * 0.002;
+        nodes.set(id, { id, lat, lon, adj: [] });
+      }
+    }
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const id = r * cols + c;
+        const u = nodes.get(id);
+        if (c + 1 < cols) {
+          const v = nodes.get(id + 1);
+          const dist = haversineKm(u.lat, u.lon, v.lat, v.lon);
+          u.adj.push({ to: v.id, dist });
+          v.adj.push({ to: u.id, dist });
+          edges.push({ u, v, dist });
+        }
+        if (r + 1 < rows) {
+          const v = nodes.get(id + cols);
+          const dist = haversineKm(u.lat, u.lon, v.lat, v.lon);
+          u.adj.push({ to: v.id, dist });
+          v.adj.push({ to: u.id, dist });
+          edges.push({ u, v, dist });
+        }
+      }
+    }
+    return { nodes, edges };
+  }
+
+  // Find closest real road intersection to a friend's pin
+  function findNearestRoadNode(nodes, lat, lon) {
+    let best = null;
+    let minD = Infinity;
+    for (const node of nodes.values()) {
+      const d = (node.lat - lat) ** 2 + (node.lon - lon) ** 2;
+      if (d < minD) {
+        minD = d;
+        best = node;
+      }
+    }
+    return best;
+  }
+
+  // Precompute Multi-Source Dijkstra shortest-path trees on the REAL road graph
+  function computeMultiSourceRoadDijkstra(graph, friends) {
+    const { nodes } = graph;
+    // dists[friendIdx][nodeId] = shortest distance along real roads
+    const dists = friends.map(() => new Map());
+    const parents = friends.map(() => new Map());
+    const startNodes = [];
+
+    friends.forEach((f, idx) => {
+      const startNode = findNearestRoadNode(nodes, f.lat, f.lon);
+      startNodes.push(startNode);
+      if (!startNode) return;
+
+      const distMap = dists[idx];
+      const parentMap = parents[idx];
+      distMap.set(startNode.id, 0);
+
+      // Min-heap / priority queue array
+      const pq = [{ id: startNode.id, d: 0 }];
+      while (pq.length > 0) {
+        pq.sort((a, b) => a.d - b.d);
+        const { id: uId, d } = pq.shift();
+        if (d > (distMap.get(uId) ?? Infinity)) continue;
+
+        const uNode = nodes.get(uId);
+        if (!uNode) continue;
+
+        for (const edge of uNode.adj) {
+          const nd = d + edge.dist;
+          if (nd < (distMap.get(edge.to) ?? Infinity)) {
+            distMap.set(edge.to, nd);
+            parentMap.set(edge.to, uId);
+            pq.push({ id: edge.to, d: nd });
+          }
+        }
+      }
+    });
+
+    // Find the REAL road intersection where ALL friends' flood waves collide earliest (Minimax distance)
+    let bestMeetingNode = null;
+    let bestMinimaxCost = Infinity;
+
+    for (const node of nodes.values()) {
+      let maxCostForThisNode = 0;
+      let reachableByAll = true;
+      for (let i = 0; i < friends.length; i++) {
+        const d = dists[i].get(node.id);
+        if (d === undefined) {
+          reachableByAll = false;
+          break;
+        }
+        if (d > maxCostForThisNode) maxCostForThisNode = d;
+      }
+      if (reachableByAll && maxCostForThisNode < bestMinimaxCost) {
+        bestMinimaxCost = maxCostForThisNode;
+        bestMeetingNode = node;
+      }
+    }
+
+    // Reconstruct exact road paths from each friend to the winning intersection
+    const winningPaths = friends.map((f, i) => {
+      if (!bestMeetingNode) return { coords: [[f.lat, f.lon]], km: 0, mins: 0 };
+      const pathCoords = [];
+      let curr = bestMeetingNode.id;
+      const pMap = parents[i];
+      while (curr !== undefined) {
+        const n = nodes.get(curr);
+        if (n) pathCoords.push([n.lat, n.lon]);
+        curr = pMap.get(curr);
+      }
+      pathCoords.reverse();
+      const km = dists[i].get(bestMeetingNode.id) || 0;
+      return {
+        coords: pathCoords,
+        km: km.toFixed(1),
+        mins: Math.max(2, Math.round(km * 3.4)) // Bengaluru city avg speed ~18 km/h
+      };
+    });
+
+    return { dists, bestMeetingNode, bestMinimaxCost, winningPaths };
+  }
+
+  function animateWinningRoad(coords, color, durationMs = 1100) {
+    const glow = L.polyline([], { color, weight: 11, opacity: 0.32 }).addTo(map);
+    const line = L.polyline([], { color, weight: 4.5, opacity: 1 }).addTo(map);
+    simulationLayers.push(glow, line);
+
+    const start = performance.now();
+    function step(now) {
+      const elapsed = Math.max(0, now - start);
+      const p = Math.min(1, elapsed / durationMs);
+      const count = Math.max(2, Math.floor(coords.length * p));
+      glow.setLatLngs(coords.slice(0, count));
+      line.setLatLngs(coords.slice(0, count));
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  async function runRealRoadFlood() {
+    if (FRIENDS.length < 2) return alert("Add at least 2 friends first!");
+    syncCanvasSize();
+    toggleEditor(false);
+    isSimulating = true;
+    clearSimulationEffects();
+    renderFriendMarkers();
+
+    const controls = document.getElementById("controls");
+    const hint = document.getElementById("hint-pill");
+    const banner = document.getElementById("hook-banner");
+    const hud = document.getElementById("algo-hud");
+    const hudAlgo = document.getElementById("hud-algo");
+    const hudNodes = document.getElementById("hud-nodes");
+    const hudRadius = document.getElementById("hud-radius");
+
+    controls.style.display = "none";
+    hint.style.display = "none";
+    hud.style.display = "block";
+    banner.style.background = "rgba(255, 255, 255, 0.95)";
+    banner.style.color = "#064e3b";
+    banner.innerText = "Loading Bengaluru street graph...";
+    hudAlgo.innerText = "FETCHING: Real OSM Road Network...";
+
+    fitMapToFriends();
+
+    const bounds = L.latLngBounds(FRIENDS.map(f => [f.lat, f.lon]));
+    const graph = await fetchRealBengaluruRoadGraph(bounds);
+    const { dists, bestMeetingNode, bestMinimaxCost, winningPaths } = computeMultiSourceRoadDijkstra(graph, FRIENDS);
+
+    if (!bestMeetingNode) {
+      isSimulating = false;
+      controls.style.display = "flex";
+      return alert("Roads disconnected between selected points—try moving pins slightly closer to main roads!");
+    }
+
+    const spotNamePromise = reverseLookupArea(bestMeetingNode.lat, bestMeetingNode.lon);
+
+    banner.innerText = "Flooding real Bengaluru streets...";
+    hudAlgo.innerText = `ALGO: ${FRIENDS.length}-Source Road Dijkstra`;
+
+    // Animate Dijkstra wavefront expanding strictly along REAL road edges!
+    const floodDuration = 3800;
+    let startTime = null;
+    let collisionTriggered = false;
+
+    function renderRoadWaveframe(now) {
+      if (startTime === null) startTime = now;
+      const elapsed = Math.max(0, now - startTime);
+      const progress = Math.min(1, elapsed / floodDuration);
+      const currentCostLimit = progress * (bestMinimaxCost * 1.05);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      let floodedEdges = 0;
+
+      // Draw every real road segment whose Dijkstra cost is <= currentCostLimit
+      for (const edge of graph.edges) {
+        let bestOwnerIdx = -1;
+        let bestCost = Infinity;
+
+        for (let i = 0; i < FRIENDS.length; i++) {
+          const du = dists[i].get(edge.u.id);
+          const dv = dists[i].get(edge.v.id);
+          if (du !== undefined && dv !== undefined) {
+            const edgeCost = Math.max(du, dv);
+            if (edgeCost <= currentCostLimit && edgeCost < bestCost) {
+              bestCost = edgeCost;
+              bestOwnerIdx = i;
+            }
+          }
+        }
+
+        if (bestOwnerIdx !== -1) {
+          floodedEdges++;
+          const p1 = map.latLngToContainerPoint([edge.u.lat, edge.u.lon]);
+          const p2 = map.latLngToContainerPoint([edge.v.lat, edge.v.lon]);
+
+          const isLeadingWavefront = Math.abs(bestCost - currentCostLimit) < 0.45;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.strokeStyle = isLeadingWavefront ? "#10b981" : FRIENDS[bestOwnerIdx].color;
+          ctx.lineWidth = isLeadingWavefront ? 4.5 : 2.6;
+          ctx.globalAlpha = isLeadingWavefront ? 0.95 : 0.78;
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1.0;
+
+      hudNodes.innerText = `Road Segments: ${floodedEdges}`;
+      hudRadius.innerText = `Wave Cost: ${currentCostLimit.toFixed(1)} km`;
+
+      if (progress < 1) {
+        animId = requestAnimationFrame(renderRoadWaveframe);
+      } else if (!collisionTriggered) {
+        collisionTriggered = true;
+        onRoadWaveCollision();
+      }
+    }
+
+    async function onRoadWaveCollision() {
+      const spotLabel = await spotNamePromise;
+      hudAlgo.innerText = "STATUS: Road Waves Collided! Backtracking...";
+      banner.innerText = "Waves collided on road! Tracing routes...";
+
+      // Keep flooded road network faintly visible while tracing the shortest paths
+      ctx.globalAlpha = 0.25;
+
+      FRIENDS.forEach((f, i) => {
+        const pathData = winningPaths[i];
+        animateWinningRoad(pathData.coords, f.color, 1200);
+        const tag = document.getElementById(`tag-${f.id}`);
+        if (tag) tag.innerText = `${f.name} • ${pathData.mins}m (${pathData.km}km)`;
+      });
+
+      setTimeout(() => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        banner.innerText = "Fair Road Midpoint Locked 📍";
+        banner.style.background = "#10b981";
+        banner.style.color = "#ffffff";
+        hudAlgo.innerText = `OPTIMAL JUNCTION: ${spotLabel.toUpperCase()}`;
+
+        const centerIcon = L.divIcon({
+          className: "",
+          html: `<div class="meetup-pin">
+                   <div class="meetup-badge">📍 ${spotLabel.toUpperCase()}</div>
+                   <div class="meetup-dot"></div>
+                 </div>`,
+          iconSize: [210, 64],
+          iconAnchor: [105, 50]
+        });
+        const cm = L.marker([bestMeetingNode.lat, bestMeetingNode.lon], { icon: centerIcon }).addTo(map);
+        simulationLayers.push(cm);
+
+        map.flyTo([bestMeetingNode.lat, bestMeetingNode.lon], Math.min(15, map.getZoom() + 1), { duration: 1.2 });
+
+        setTimeout(() => {
+          isSimulating = false;
+          document.getElementById("start-btn").innerText = "↻ Replay Road Flood";
+          controls.style.display = "flex";
+          hint.style.display = "block";
+        }, 1600);
+      }, 1250);
+    }
+
+    animId = requestAnimationFrame(renderRoadWaveframe);
+  }
+
+  renderFriendMarkers();
+  fitMapToFriends();
+</script>
+</body>
+</html>
