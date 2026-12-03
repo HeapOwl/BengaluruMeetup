@@ -3,17 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bengaluru Real Road-Network Flood Midpoint</title>
+  <title>MeetPoint — Bengaluru Meetup Planner</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    :root { --ink:#17211f; --muted:#71807b; --green:#087f5b; --green-dark:#066347; --line:#e5ece8; }
+
     html, body {
       width: 100vw;
       height: 100vh;
       overflow: hidden;
-      background: #f3f4f6;
-      color: #111827;
+      background: #eef3f0;
+      color: var(--ink);
     }
 
     #app-container {
@@ -27,11 +29,10 @@
       width: 100%;
       height: 100%;
       z-index: 1;
-      background: #e5e7eb;
+      background: #e8efeb;
       cursor: crosshair;
     }
 
-    /* Full-Screen Canvas for Real Road-Network Wavefront */
     #flood-canvas {
       position: absolute;
       inset: 0;
@@ -41,48 +42,62 @@
       pointer-events: none;
     }
 
-    /* Top Center Hook Banner */
+    /* Top Brand Banner */
     #hook-banner {
       position: absolute;
-      top: 22px;
+      top: 18px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 20;
-      background: rgba(255, 255, 255, 0.95);
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 18px 10px 11px;
+      border: 1px solid rgba(8, 127, 91, 0.16);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(12px);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      color: #064e3b;
-      padding: 11px 24px;
-      border-radius: 999px;
-      font-size: 14.5px;
-      font-weight: 800;
-      white-space: nowrap;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+      color: var(--ink);
+      box-shadow: 0 10px 32px rgba(18, 45, 35, 0.12);
       transition: all 0.3s ease;
     }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 19px;
+      font-weight: 900;
+      background: linear-gradient(145deg, #12a875, #066347);
+    }
+    #hook-banner strong { display: block; font-size: 15px; letter-spacing: -0.3px; }
+    #hook-banner small { display: block; margin-top: 2px; color: #7a8983; font-size: 11px; font-weight: 600; }
 
     #hint-pill {
       position: absolute;
-      top: 72px;
+      top: 82px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 20;
-      background: rgba(255, 255, 255, 0.92);
-      border: 1px solid rgba(0, 0, 0, 0.08);
-      padding: 5px 15px;
-      border-radius: 999px;
-      font-size: 12px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      color: #53635c;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--line);
+      font-size: 11.5px;
       font-weight: 500;
-      color: #4b5563;
       white-space: nowrap;
       box-shadow: 0 4px 12px rgba(0,0,0,0.06);
     }
 
-    .leaflet-top.leaflet-right { top: 22px; right: 22px; }
+    .leaflet-top.leaflet-right { top: 18px; right: 18px; }
+    .leaflet-bar { border: 0 !important; box-shadow: 0 5px 18px rgba(20, 40, 30, 0.12) !important; }
     .leaflet-bar a {
       background-color: rgba(255, 255, 255, 0.96) !important;
-      color: #059669 !important;
-      border-color: rgba(0, 0, 0, 0.12) !important;
+      color: var(--green) !important;
+      border: 1px solid #e6eee9 !important;
       width: 36px !important;
       height: 36px !important;
       line-height: 36px !important;
@@ -92,14 +107,14 @@
     /* Live Dijkstra Road Telemetry HUD */
     #algo-hud {
       position: absolute;
-      bottom: 24px;
-      left: 24px;
-      width: 350px;
+      bottom: 20px;
+      left: 382px;
+      width: 300px;
       z-index: 20;
       background: rgba(255, 255, 255, 0.95);
       backdrop-filter: blur(10px);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 16px;
+      border: 1px solid #dce9e1;
+      border-radius: 15px;
       padding: 14px 18px;
       font-family: "SFMono-Regular", Consolas, monospace;
       font-size: 12px;
@@ -107,7 +122,8 @@
       display: none;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
     }
-    #algo-hud .title { color: #059669; font-weight: 800; margin-bottom: 6px; font-size: 12.5px; }
+    #algo-hud .title { color: #087f5b; font-weight: 800; margin-bottom: 4px; font-size: 10px; letter-spacing: 1px; }
+    .algo-subtitle { margin-bottom: 8px; color: #34443c; font-size: 12px; font-weight: 700; }
     #algo-hud .stats { display: flex; justify-content: space-between; color: #111827; font-weight: 600; }
 
     /* Draggable Friend Pins */
@@ -123,7 +139,7 @@
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      border: 3px solid #fff;
+      border: 3px solid white;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -135,9 +151,9 @@
     .friend-tag {
       margin-top: 5px;
       background: rgba(255, 255, 255, 0.96);
-      border: 1px solid rgba(0, 0, 0, 0.12);
+      border: 1px solid #e4ebe6;
       padding: 3px 10px;
-      border-radius: 8px;
+      border-radius: 9px;
       font-size: 11.5px;
       font-weight: 700;
       white-space: nowrap;
@@ -153,22 +169,22 @@
       animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
     }
     .meetup-badge {
-      background: #10b981;
+      background: #087f5b;
       color: #ffffff;
       font-weight: 800;
       font-size: 13px;
       padding: 7px 15px;
       border-radius: 12px;
       white-space: nowrap;
-      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45);
+      box-shadow: 0 8px 24px rgba(8, 127, 91, 0.45);
       margin-bottom: 6px;
     }
     .meetup-dot {
       width: 24px;
       height: 24px;
       border-radius: 50%;
-      background: #10b981;
-      border: 3px solid #fff;
+      background: #087f5b;
+      border: 3px solid white;
       position: relative;
       box-shadow: 0 4px 12px rgba(0,0,0,0.25);
     }
@@ -177,7 +193,7 @@
       position: absolute;
       inset: -14px;
       border-radius: 50%;
-      border: 2.5px solid #10b981;
+      border: 2.5px solid #087f5b;
       animation: pulseRing 1.4s infinite ease-out;
     }
 
@@ -189,10 +205,10 @@
       transform: translateX(-50%);
       z-index: 25;
       display: flex;
-      gap: 12px;
+      gap: 9px;
     }
     .btn-primary {
-      background: #10b981;
+      background: linear-gradient(135deg, #0c9a6b, #087451);
       color: #ffffff;
       border: none;
       padding: 12px 24px;
@@ -200,15 +216,16 @@
       font-weight: 800;
       font-size: 14px;
       cursor: pointer;
-      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.35);
+      box-shadow: 0 8px 20px rgba(8, 127, 91, 0.22);
       white-space: nowrap;
-      transition: transform 0.15s;
+      transition: all 0.15s;
     }
-    .btn-primary:hover { transform: scale(1.04); }
+    .btn-primary:hover { background: #066b4d; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
     .btn-secondary {
-      background: rgba(255, 255, 255, 0.95);
-      color: #111827;
-      border: 1px solid rgba(0, 0, 0, 0.14);
+      background: rgba(255, 255, 255, 0.97);
+      color: #26352e;
+      border: 1px solid #dce7df;
       padding: 12px 20px;
       border-radius: 999px;
       font-weight: 700;
@@ -218,68 +235,81 @@
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
     }
 
-    /* Right-Side Editor Panel */
+    /* Left-Side Editor Drawer */
     #editor-drawer {
       position: absolute;
-      top: 22px;
-      right: 22px;
-      bottom: 22px;
-      width: 370px;
+      top: 18px;
+      left: 18px;
+      bottom: 18px;
+      width: 356px;
+      max-width: calc(100vw - 36px);
       z-index: 30;
       background: rgba(255, 255, 255, 0.97);
       backdrop-filter: blur(14px);
-      border: 1px solid rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(220, 231, 224, 0.95);
       border-radius: 20px;
-      padding: 22px;
+      padding: 20px;
       display: none;
       flex-direction: column;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.18);
+      box-shadow: 0 18px 55px rgba(21, 43, 32, 0.16);
     }
     #editor-drawer.open { display: flex; }
 
     .drawer-header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-      padding-bottom: 12px;
+      align-items: flex-start;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
       border-bottom: 1px solid #e5e7eb;
     }
-    .drawer-header h3 { font-size: 16px; color: #059669; }
+    .drawer-header h3 { color: #17211f; font-size: 18px; letter-spacing: -0.4px; }
+    .drawer-subtitle { margin-top: 4px; color: #788780; font-size: 11.5px; line-height: 1.4; }
     .close-btn {
-      background: #f3f4f6;
+      background: #f1f5f2;
       color: #374151;
       border: none;
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
       border-radius: 50%;
+      font-size: 14px;
       font-weight: 700;
       cursor: pointer;
     }
 
+    .section-kicker { color: #809089; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
+
+    /* Clean Search & Add Card */
     .add-box {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      background: #f9fafb;
-      padding: 12px;
-      border-radius: 14px;
-      border: 1px solid #e5e7eb;
+      gap: 10px;
+      background: #f7faf8;
+      padding: 14px;
+      border-radius: 15px;
+      border: 1px solid #e6eee9;
       margin-bottom: 14px;
     }
-    .add-row { display: flex; gap: 8px; }
+    .add-row { display: flex; gap: 8px; align-items: center; }
+
     input[type="text"] {
       flex: 1;
+      min-width: 0;
       background: #ffffff;
-      border: 1px solid #d1d5db;
-      color: #111827;
-      padding: 9px 11px;
-      border-radius: 8px;
-      font-size: 13px;
+      border: 1px solid #dce6df;
+      color: #24332c;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
       outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
-    input[type="text"]:focus { border-color: #10b981; }
+    input[type="text"]:focus {
+      border-color: #16a477;
+      box-shadow: 0 0 0 3px rgba(22, 164, 119, 0.10);
+    }
     input[type="color"] {
+      flex: 0 0 36px;
       width: 36px;
       height: 36px;
       border: none;
@@ -287,29 +317,110 @@
       cursor: pointer;
     }
 
+    /* Clean Search Input + Autocomplete Dropdown */
+    .search-wrapper {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+    .search-wrapper input {
+      padding-left: 32px;
+      padding-right: 28px;
+      width: 100%;
+    }
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      color: #809089;
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .clear-search {
+      position: absolute;
+      right: 8px;
+      background: none;
+      border: none;
+      color: #9ca3af;
+      font-size: 13px;
+      cursor: pointer;
+      display: none;
+    }
+    .clear-search.visible { display: block; }
+
+    #search-suggestions {
+      position: absolute;
+      top: calc(100% + 5px);
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border: 1px solid #dce6df;
+      border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(18, 45, 35, 0.16);
+      z-index: 50;
+      max-height: 195px;
+      overflow-y: auto;
+      display: none;
+    }
+    #search-suggestions.open { display: block; }
+    .suggestion-item {
+      padding: 9px 12px;
+      border-bottom: 1px solid #f1f5f2;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover { background: #f2f8f5; }
+    .suggestion-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #17211f;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .suggestion-sub {
+      font-size: 10.5px;
+      color: #788780;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .add-button {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+    }
+    .field-help { color: #7c8a83; font-size: 10.5px; line-height: 1.4; }
+
+    .people-heading { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; }
+    #people-count { color: #89968f; font-size: 10.5px; font-weight: 700; }
+
     #friends-list {
       flex: 1;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      padding-right: 4px;
+      padding-right: 2px;
     }
     .friend-row {
       display: flex;
       align-items: center;
-      gap: 8px;
-      background: #f9fafb;
-      padding: 8px 10px;
+      gap: 7px;
+      background: #fff;
+      padding: 8px 9px;
       border-radius: 12px;
-      border: 1px solid #e5e7eb;
+      border: 1px solid #e8eee9;
     }
-    .friend-row input.name-in { width: 95px; font-weight: 700; }
-    .friend-row input.area-in { flex: 1; color: #6b7280; font-size: 12px; }
+    .friend-row input.name-in { width: 82px; padding: 7px 8px; font-weight: 700; font-size: 11.5px; }
+    .friend-row input.area-in { flex: 1; padding: 7px 8px; color: #6b7280; font-size: 11px; }
     .del-btn {
       background: #fee2e2;
       color: #dc2626;
-      border: 1px solid #fecaca;
+      border: 0;
       padding: 6px 9px;
       border-radius: 8px;
       font-size: 11px;
@@ -319,12 +430,16 @@
 
     .drawer-footer {
       margin-top: 12px;
+      border-top: 1px solid #edf1ee;
+      padding-top: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 11.5px;
+      font-size: 11px;
       color: #6b7280;
+      line-height: 1.4;
     }
+    .drawer-footer span { max-width: 195px; }
 
     @keyframes popIn {
       0% { transform: scale(0); opacity: 0; }
@@ -334,19 +449,34 @@
       0% { transform: scale(0.6); opacity: 1; }
       100% { transform: scale(2.4); opacity: 0; }
     }
-    .leaflet-control-attribution { display: none !important; }
+    .leaflet-control-attribution { display: block !important; font-size: 9px; }
+
+    @media (max-width: 700px) {
+      #hook-banner { top: 10px; left: 12px; transform: none; padding: 7px 11px 7px 7px; }
+      #hook-banner .brand-mark { width: 32px; height: 32px; }
+      #hint-pill { top: 65px; left: 12px; right: 12px; max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
+      #editor-drawer { top: auto; left: 10px; right: 10px; bottom: 78px; width: auto; max-height: 62vh; padding: 15px; }
+      #controls { bottom: 12px; left: 50%; width: calc(100% - 24px); justify-content: center; }
+      #controls button { padding: 11px 14px; font-size: 11px; }
+      #algo-hud { left: 10px; bottom: 72px; width: min(280px, calc(100vw - 20px)); }
+      .leaflet-top.leaflet-right { top: 10px; right: 10px; }
+    }
   </style>
 </head>
 <body>
 
 <div id="app-container">
-  <div id="hook-banner">Real Road-Network Dijkstra Flood: Bengaluru</div>
-  <div id="hint-pill">Scroll to zoom • Tap map to drop pin • Drag pins to move</div>
+  <div id="hook-banner">
+    <span class="brand-mark">M</span>
+    <span><strong>MeetPoint</strong><small>Bengaluru meetup planner</small></span>
+  </div>
+  <div id="hint-pill">Add friends by address, then drag their pins to fine-tune locations</div>
   <canvas id="flood-canvas"></canvas>
   <div id="map"></div>
 
   <div id="algo-hud">
-    <div class="title" id="hud-algo">ALGO: Multi-Source Road Dijkstra</div>
+    <div class="title">LIVE ROUTE ANALYSIS</div>
+    <div class="algo-subtitle" id="hud-algo">Multi-source Dijkstra</div>
     <div class="stats">
       <span id="hud-nodes">Road Intersections: 0</span>
       <span id="hud-radius">Max Cost: 0.0 km</span>
@@ -354,32 +484,52 @@
   </div>
 
   <div id="controls">
-    <button class="btn-secondary" id="edit-btn" onclick="toggleEditor(true)">👥 Edit Pins (4)</button>
-    <button class="btn-primary" id="start-btn" onclick="runRealRoadFlood()">▶ Flood Real Roads</button>
+    <button class="btn-secondary" id="edit-btn" onclick="toggleEditor(true)">Manage people · 4</button>
+    <button class="btn-primary" id="start-btn" onclick="runRealRoadFlood()">Find fairest meetup</button>
   </div>
 
   <div id="editor-drawer">
     <div class="drawer-header">
-      <h3>Manage Friends & Pins</h3>
+      <div>
+        <h3>People & locations</h3>
+        <p class="drawer-subtitle">Search a Bengaluru spot or drop a pin directly on the map.</p>
+      </div>
       <button class="close-btn" onclick="toggleEditor(false)">✕</button>
     </div>
 
     <div class="add-box">
-      <div style="font-size: 12px; color: #4b5563; font-weight: 600;">Add Friend by Bengaluru Area</div>
+      <div class="section-kicker">ADD A PERSON</div>
       <div class="add-row">
-        <input type="text" id="new-name" placeholder="Friend Name (e.g. Kabir)" />
+        <input type="text" id="new-name" placeholder="Name (e.g. Kabir)" />
         <input type="color" id="new-color" value="#8b5cf6" />
       </div>
       <div class="add-row">
-        <input type="text" id="new-area" placeholder="Area (e.g. HSR Layout, Jayanagar)" />
-        <button class="btn-primary" style="padding: 9px 15px; border-radius: 8px;" onclick="addFriendByArea()">+ Add</button>
+        <div class="search-wrapper">
+          <span class="search-icon">🔍</span>
+          <input
+            type="text"
+            id="new-area"
+            placeholder="Search area or café in Bengaluru..."
+            autocomplete="off"
+            oninput="handleAreaSearchInput(this.value)"
+            onkeydown="if(event.key==='Enter') addFriendByArea()"
+          />
+          <button type="button" class="clear-search" id="clear-search-btn" onclick="clearSearchInput()">✕</button>
+          <div id="search-suggestions"></div>
+        </div>
+        <button class="btn-primary add-button" id="add-person-btn" onclick="addFriendByArea()">Add</button>
       </div>
+      <p class="field-help">Pick a suggestion from the dropdown or press Add, then drag the pin to adjust.</p>
     </div>
 
+    <div class="people-heading">
+      <span class="section-kicker">GROUP MEMBERS</span>
+      <span id="people-count">4 people</span>
+    </div>
     <div id="friends-list"></div>
 
     <div class="drawer-footer">
-      <span>Tip: Click anywhere on the map to drop a pin.</span>
+      <span>Tip: Drag any pin or click the map to add a location.</span>
       <button class="btn-primary" style="padding: 8px 16px;" onclick="toggleEditor(false)">Done</button>
     </div>
   </div>
@@ -387,27 +537,29 @@
 
 <script>
   const PALETTE = ["#ef4444", "#2563eb", "#16a34a", "#d97706", "#8b5cf6", "#db2777", "#0d9488"];
+  const MAX_MAP_ZOOM = 16;
 
   let FRIENDS = [
-    { id: 1, name: "Aarav", area: "Koramangala", lat: 12.9352, lon: 77.6245, color: "#ef4444" },
-    { id: 2, name: "Diya",  area: "Indiranagar", lat: 12.9784, lon: 77.6408, color: "#2563eb" },
-    { id: 3, name: "Rohan", area: "Whitefield",  lat: 12.9698, lon: 77.7500, color: "#16a34a" },
-    { id: 4, name: "Meera", area: "Hebbal",      lat: 13.0354, lon: 77.5988, color: "#d97706" }
-  ];
+    { id: 1, name: "Proteek", area: "Bellandur", lat: 12.9231, lon: 77.6741, color: "#ef4444" },
+    { id: 2, name: "Sattu",  area: "Marathalli", lat: 12.9574, lon:77.7095, color: "#2563eb" },
+    { id: 3, name: "Leep", area: "Bhoganhalli",  lat: 12.9275, lon: 77.6953, color: "#16a34a" },
+    { id: 4, name: "Mohit/Nandu", area: "Whitefield", lat: 12.97037, lon:77.76026, color: "#d97706" }
+  ]
 
+  // Zoom capped cleanly at level 16
   const map = L.map("map", {
     zoomControl: false,
     preferCanvas: true,
+    maxZoom: MAX_MAP_ZOOM,
     zoomSnap: 0.25,
     zoomDelta: 0.5,
-    wheelPxPerZoomLevel: 70
+    wheelPxPerZoomLevel: 75
   }).setView([12.975, 77.655], 12);
 
   L.control.zoom({ position: "topright" }).addTo(map);
 
-  // Light Mode Map with Clean English Labels (ESRI World Topo Map - Zero API Key, Works on file://)
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
-    maxZoom: 18
+    maxZoom: MAX_MAP_ZOOM
   }).addTo(map);
 
   const canvas = document.getElementById("flood-canvas");
@@ -427,6 +579,10 @@
   let isSimulating = false;
   let cachedRoadGraph = null;
   let cachedBoundsKey = "";
+
+  // Autocomplete Search State
+  let searchDebounceTimer = null;
+  let selectedSuggestion = null;
 
   function renderFriendMarkers() {
     friendMarkers.forEach(m => map.removeLayer(m));
@@ -451,6 +607,9 @@
         f.lon = pos.lng;
         clearSimulationEffects();
         f.area = await reverseLookupArea(f.lat, f.lon);
+        const hintEl = document.getElementById("hint-pill");
+        hintEl.innerText = `${f.name}’s pin updated · ${f.area}`;
+        hintEl.style.display = "block";
         renderFriendMarkers();
         renderEditorList();
       });
@@ -458,11 +617,14 @@
       friendMarkers.push(marker);
     });
 
-    document.getElementById("edit-btn").innerText = `👥 Edit Pins (${FRIENDS.length})`;
+    document.getElementById("edit-btn").innerText = `Manage people · ${FRIENDS.length}`;
+    const countEl = document.getElementById("people-count");
+    if (countEl) countEl.innerText = `${FRIENDS.length} ${FRIENDS.length === 1 ? "person" : "people"}`;
   }
 
   map.on("click", async (e) => {
     if (isSimulating) return;
+    closeSuggestions();
     clearSimulationEffects();
     const nextIdx = FRIENDS.length + 1;
     const color = PALETTE[(nextIdx - 1) % PALETTE.length];
@@ -477,6 +639,7 @@
     FRIENDS.push(newFriend);
     renderFriendMarkers();
     renderEditorList();
+    map.setView([newFriend.lat, newFriend.lon], Math.min(MAX_MAP_ZOOM, Math.max(map.getZoom(), 15)), { animate: true });
 
     newFriend.area = await reverseLookupArea(newFriend.lat, newFriend.lon);
     renderFriendMarkers();
@@ -494,41 +657,131 @@
     }
   }
 
+  // Live Debounced Autocomplete for Bengaluru Search Input
+  function handleAreaSearchInput(val) {
+    selectedSuggestion = null;
+    const clearBtn = document.getElementById("clear-search-btn");
+    const box = document.getElementById("search-suggestions");
+
+    clearBtn.classList.toggle("visible", val.trim().length > 0);
+    clearTimeout(searchDebounceTimer);
+
+    if (val.trim().length < 2) {
+      closeSuggestions();
+      return;
+    }
+
+    box.innerHTML = `<div class="suggestion-item"><div class="suggestion-sub">Searching Bengaluru...</div></div>`;
+    box.classList.add("open");
+
+    searchDebounceTimer = setTimeout(async () => {
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(val.trim() + ", Bengaluru, India")}&limit=5&addressdetails=1&accept-language=en`;
+        const res = await fetch(url);
+        const results = await res.json();
+
+        if (!results.length) {
+          box.innerHTML = `<div class="suggestion-item"><div class="suggestion-sub">No matching Bengaluru spots found</div></div>`;
+          return;
+        }
+
+        box.innerHTML = "";
+        results.forEach(item => {
+          const shortTitle = (item.name || item.display_name.split(",")[0]).trim();
+          const subText = item.display_name.split(",").slice(1, 4).join(",").trim();
+
+          const div = document.createElement("div");
+          div.className = "suggestion-item";
+          div.innerHTML = `
+            <div class="suggestion-title">📍 ${shortTitle}</div>
+            <div class="suggestion-sub">${subText || "Bengaluru, Karnataka"}</div>
+          `;
+          div.onclick = () => {
+            document.getElementById("new-area").value = shortTitle;
+            selectedSuggestion = {
+              area: shortTitle,
+              lat: parseFloat(item.lat),
+              lon: parseFloat(item.lon)
+            };
+            closeSuggestions();
+          };
+          box.appendChild(div);
+        });
+      } catch {
+        closeSuggestions();
+      }
+    }, 320);
+  }
+
+  function clearSearchInput() {
+    document.getElementById("new-area").value = "";
+    document.getElementById("clear-search-btn").classList.remove("visible");
+    selectedSuggestion = null;
+    closeSuggestions();
+  }
+
+  function closeSuggestions() {
+    document.getElementById("search-suggestions").classList.remove("open");
+  }
+
   async function addFriendByArea() {
     const nameInput = document.getElementById("new-name");
     const areaInput = document.getElementById("new-area");
     const colorInput = document.getElementById("new-color");
+    const addBtn = document.getElementById("add-person-btn");
 
     const name = nameInput.value.trim() || `Friend ${FRIENDS.length + 1}`;
     const areaQuery = areaInput.value.trim();
-    if (!areaQuery) return alert("Enter a Bengaluru neighborhood (e.g., HSR Layout, Jayanagar)");
+    if (!areaQuery) return alert("Enter an address, landmark, or Bengaluru area.");
+
+    closeSuggestions();
+
+    // Use already-picked autocomplete suggestion if available (instant!)
+    if (selectedSuggestion && selectedSuggestion.area === areaQuery) {
+      commitNewFriend(name, selectedSuggestion.area, selectedSuggestion.lat, selectedSuggestion.lon, colorInput.value);
+      return;
+    }
+
+    addBtn.disabled = true;
+    addBtn.innerText = "...";
 
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(areaQuery + ", Bengaluru, India")}&limit=1&accept-language=en`;
+      const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(areaQuery + ", Bengaluru, India")}&limit=1&addressdetails=1&accept-language=en`;
       const res = await fetch(url);
       const data = await res.json();
-      if (!data.length) return alert("Location not found in Bengaluru.");
+      if (!data.length) {
+        alert("No matching address found. Try picking from the dropdown suggestions.");
+        return;
+      }
 
-      FRIENDS.push({
-        id: Date.now(),
-        name,
-        area: areaQuery,
-        lat: parseFloat(data[0].lat),
-        lon: parseFloat(data[0].lon),
-        color: colorInput.value
-      });
-
-      nameInput.value = "";
-      areaInput.value = "";
-      colorInput.value = PALETTE[FRIENDS.length % PALETTE.length];
-
-      clearSimulationEffects();
-      renderFriendMarkers();
-      renderEditorList();
-      fitMapToFriends();
+      const cleanArea = (data[0].name || data[0].display_name || areaQuery).split(",")[0];
+      commitNewFriend(name, cleanArea, parseFloat(data[0].lat), parseFloat(data[0].lon), colorInput.value);
     } catch {
-      alert("Network error looking up location.");
+      alert("Network error looking up the address. Please try again.");
+    } finally {
+      addBtn.disabled = false;
+      addBtn.innerText = "Add";
     }
+  }
+
+  function commitNewFriend(name, area, lat, lon, color) {
+    FRIENDS.push({ id: Date.now(), name, area, lat, lon, color });
+
+    document.getElementById("new-name").value = "";
+    clearSearchInput();
+    document.getElementById("new-color").value = PALETTE[FRIENDS.length % PALETTE.length];
+
+    clearSimulationEffects();
+    renderFriendMarkers();
+    renderEditorList();
+    map.setView([lat, lon], Math.min(MAX_MAP_ZOOM, 15), { animate: true });
+
+    const hintEl = document.getElementById("hint-pill");
+    hintEl.innerText = `Pin placed for ${name}. Drag it to fine-tune the exact spot.`;
+    hintEl.style.display = "block";
+    setTimeout(() => {
+      hintEl.innerText = "Add friends by address, then drag their pins to fine-tune locations";
+    }, 6000);
   }
 
   function renderEditorList() {
@@ -564,6 +817,7 @@
 
   function toggleEditor(show) {
     const drawer = document.getElementById("editor-drawer");
+    closeSuggestions();
     if (show) {
       renderEditorList();
       drawer.classList.add("open");
@@ -587,7 +841,6 @@
     document.getElementById("algo-hud").style.display = "none";
   }
 
-  // Haversine distance in km
   function haversineKm(lat1, lon1, lat2, lon2) {
     const R = 6371;
     const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -598,7 +851,6 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  // Fetch REAL Bengaluru road geometry from OpenStreetMap Overpass API and build an adjacency graph
   async function fetchRealBengaluruRoadGraph(bounds) {
     const s = bounds.getSouth() - 0.015;
     const w = bounds.getWest() - 0.015;
@@ -608,7 +860,6 @@
 
     if (cachedRoadGraph && cachedBoundsKey === key) return cachedRoadGraph;
 
-    // Fetch arterial & collector roads so graph builds in ~1.2s and traces real Bengaluru highways/streets
     const query = `[out:json][timeout:6];(way["highway"~"motorway|trunk|primary|secondary|tertiary"](${s},${w},${n},${e}););out body;>;out skel qt;`;
 
     const controller = new AbortController();
@@ -634,7 +885,6 @@
         }
       }
 
-      // Connect consecutive road nodes into undirected weighted road edges
       const edges = [];
       for (const wayNodes of ways) {
         for (let i = 0; i < wayNodes.length - 1; i++) {
@@ -649,7 +899,6 @@
         }
       }
 
-      // Keep only connected nodes
       for (const [id, node] of nodes.entries()) {
         if (node.adj.length === 0) nodes.delete(id);
       }
@@ -663,7 +912,6 @@
       console.warn("Overpass road graph fallback:", err);
     }
 
-    // Fallback synthetic street mesh if Overpass API times out
     return buildFallbackStreetMesh(s, w, n, e);
   }
 
@@ -702,7 +950,6 @@
     return { nodes, edges };
   }
 
-  // Find closest real road intersection to a friend's pin
   function findNearestRoadNode(nodes, lat, lon) {
     let best = null;
     let minD = Infinity;
@@ -716,24 +963,19 @@
     return best;
   }
 
-  // Precompute Multi-Source Dijkstra shortest-path trees on the REAL road graph
   function computeMultiSourceRoadDijkstra(graph, friends) {
     const { nodes } = graph;
-    // dists[friendIdx][nodeId] = shortest distance along real roads
     const dists = friends.map(() => new Map());
     const parents = friends.map(() => new Map());
-    const startNodes = [];
 
     friends.forEach((f, idx) => {
       const startNode = findNearestRoadNode(nodes, f.lat, f.lon);
-      startNodes.push(startNode);
       if (!startNode) return;
 
       const distMap = dists[idx];
       const parentMap = parents[idx];
       distMap.set(startNode.id, 0);
 
-      // Min-heap / priority queue array
       const pq = [{ id: startNode.id, d: 0 }];
       while (pq.length > 0) {
         pq.sort((a, b) => a.d - b.d);
@@ -754,7 +996,6 @@
       }
     });
 
-    // Find the REAL road intersection where ALL friends' flood waves collide earliest (Minimax distance)
     let bestMeetingNode = null;
     let bestMinimaxCost = Infinity;
 
@@ -775,7 +1016,6 @@
       }
     }
 
-    // Reconstruct exact road paths from each friend to the winning intersection
     const winningPaths = friends.map((f, i) => {
       if (!bestMeetingNode) return { coords: [[f.lat, f.lon]], km: 0, mins: 0 };
       const pathCoords = [];
@@ -791,7 +1031,7 @@
       return {
         coords: pathCoords,
         km: km.toFixed(1),
-        mins: Math.max(2, Math.round(km * 3.4)) // Bengaluru city avg speed ~18 km/h
+        mins: Math.max(2, Math.round(km * 3.4))
       };
     });
 
@@ -834,10 +1074,7 @@
     controls.style.display = "none";
     hint.style.display = "none";
     hud.style.display = "block";
-    banner.style.background = "rgba(255, 255, 255, 0.95)";
-    banner.style.color = "#064e3b";
-    banner.innerText = "Loading Bengaluru street graph...";
-    hudAlgo.innerText = "FETCHING: Real OSM Road Network...";
+    hudAlgo.innerText = "Loading Bengaluru street graph...";
 
     fitMapToFriends();
 
@@ -852,11 +1089,8 @@
     }
 
     const spotNamePromise = reverseLookupArea(bestMeetingNode.lat, bestMeetingNode.lon);
+    hudAlgo.innerText = `${FRIENDS.length}-Source Road Dijkstra`;
 
-    banner.innerText = "Flooding real Bengaluru streets...";
-    hudAlgo.innerText = `ALGO: ${FRIENDS.length}-Source Road Dijkstra`;
-
-    // Animate Dijkstra wavefront expanding strictly along REAL road edges!
     const floodDuration = 3800;
     let startTime = null;
     let collisionTriggered = false;
@@ -871,7 +1105,6 @@
 
       let floodedEdges = 0;
 
-      // Draw every real road segment whose Dijkstra cost is <= currentCostLimit
       for (const edge of graph.edges) {
         let bestOwnerIdx = -1;
         let bestCost = Infinity;
@@ -918,10 +1151,8 @@
 
     async function onRoadWaveCollision() {
       const spotLabel = await spotNamePromise;
-      hudAlgo.innerText = "STATUS: Road Waves Collided! Backtracking...";
-      banner.innerText = "Waves collided on road! Tracing routes...";
+      hudAlgo.innerText = "Wavefronts collided! Backtracking...";
 
-      // Keep flooded road network faintly visible while tracing the shortest paths
       ctx.globalAlpha = 0.25;
 
       FRIENDS.forEach((f, i) => {
@@ -933,10 +1164,7 @@
 
       setTimeout(() => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        banner.innerText = "Fair Road Midpoint Locked 📍";
-        banner.style.background = "#10b981";
-        banner.style.color = "#ffffff";
-        hudAlgo.innerText = `OPTIMAL JUNCTION: ${spotLabel.toUpperCase()}`;
+        hudAlgo.innerText = `HUB: ${spotLabel.toUpperCase()}`;
 
         const centerIcon = L.divIcon({
           className: "",
@@ -954,7 +1182,7 @@
 
         setTimeout(() => {
           isSimulating = false;
-          document.getElementById("start-btn").innerText = "↻ Replay Road Flood";
+          document.getElementById("start-btn").innerText = "↻ Replay Meetup Scan";
           controls.style.display = "flex";
           hint.style.display = "block";
         }, 1600);
